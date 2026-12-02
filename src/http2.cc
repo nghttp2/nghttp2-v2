@@ -353,7 +353,6 @@ void copy_headers_to_nva_internal(std::vector<nghttp2_nv> &nva,
       continue;
     }
     switch (kv->token) {
-    case NGHTTP2_HPACK_TOKEN_COOKIE:
     case NGHTTP2_HPACK_TOKEN_CONNECTION:
     case NGHTTP2_HPACK_TOKEN_HOST:
     case NGHTTP2_HPACK_TOKEN_KEEP_ALIVE:
@@ -363,6 +362,11 @@ void copy_headers_to_nva_internal(std::vector<nghttp2_nv> &nva,
     case NGHTTP2_HPACK_TOKEN_TRANSFER_ENCODING:
     case NGHTTP2_HPACK_TOKEN_UPGRADE:
       continue;
+    case NGHTTP2_HPACK_TOKEN_COOKIE:
+      if (!(flags & HDOP_ADD_COOKIE)) {
+        continue;
+      }
+      break;
     case NGHTTP2_HPACK_TOKEN_EARLY_DATA:
       if (flags & HDOP_STRIP_EARLY_DATA) {
         continue;
