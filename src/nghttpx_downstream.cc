@@ -783,7 +783,7 @@ std::expected<void, Error> Downstream::end_upload_data() {
 void Downstream::rewrite_location_response_header(
   std::string_view upstream_scheme) {
   if (request_downstream_host_.empty() || req_.authority.empty() ||
-      get_non_final_response()) {
+      resp_.http_status / 100 == 1) {
     return;
   }
 
