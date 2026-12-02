@@ -1299,6 +1299,7 @@ std::expected<void, Error> Http2Session::connection_made() {
   }
 
   auto config = get_config();
+  auto &httpconf = config->http;
   auto &http2conf = config->http2;
 
   static constexpr auto callbacks = nghttp2_callbacks{
@@ -1333,6 +1334,8 @@ std::expected<void, Error> Http2Session::connection_made() {
     as_unsigned(http2conf.downstream.connection_window_size);
   settings.hpack_max_dtable_capacity =
     http2conf.downstream.decoder_dynamic_table_size;
+  settings.max_field_section_size = http::compute_max_header_list_size(
+    httpconf.response_header_field_buffer, httpconf.max_response_header_fields);
 
   if (auto rv =
         nghttp2_conn_client_new(&h2conn_, &callbacks, &settings, nullptr, this);
