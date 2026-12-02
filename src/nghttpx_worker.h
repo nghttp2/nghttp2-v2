@@ -418,14 +418,13 @@ private:
   // Unique index of this worker.
   size_t index_;
   std::mutex m_;
-  std::deque<WorkerEvent> q_;
+  std::vector<WorkerEvent> q_;
   // true if the thread started by run_async() has left its event
   // loop.  Guarded by m_.
   bool stopped_{};
   std::mt19937_64 randgen_;
   ev_async w_;
   ev_timer mcpool_clear_timer_;
-  ev_timer proc_wev_timer_;
   ev_timer disable_listener_timer_;
   MemchunkPool mcpool_;
   WorkerStat worker_stat_;

@@ -457,12 +457,21 @@ void Downstream::crumble_request_cookie(std::vector<nghttp2_nv> &nva) {
       }
 
       auto first = it;
+      auto last = it;
 
-      it = std::ranges::find(it, std::ranges::end(kv.value), ';');
+      for (; it != std::ranges::end(kv.value) && *it != ';'; ++it) {
+        if (*it == '\t' || *it == ' ') {
+          continue;
+        }
+
+        last = it;
+      }
+
+      ++last;
 
       nva.push_back(
         {(uint8_t *)"cookie", (uint8_t *)first, str_size("cookie"),
-         (size_t)(it - first),
+         (size_t)(last - first),
          (uint8_t)(NGHTTP2_NV_FLAG_NO_COPY_NAME |
                    NGHTTP2_NV_FLAG_NO_COPY_VALUE |
                    (kv.never_index ? NGHTTP2_NV_FLAG_NEVER_INDEX : 0))});
@@ -739,7 +748,10 @@ Downstream::push_upload_data_chunk(std::span<const uint8_t> data) {
       return {};
     }
 
-    blocked_request_buf_.append(data);
+    if (response_state_ != DownstreamState::MSG_COMPLETE) {
+      blocked_request_buf_.append(data);
+    }
+
     req_.unconsumed_body_length += data.size();
     return {};
   }
@@ -773,12 +785,13 @@ std::expected<void, Error> Downstream::end_upload_data() {
 
 void Downstream::rewrite_location_response_header(
   std::string_view upstream_scheme) {
-  auto hd = resp_.fs.header(NGHTTP2_HPACK_TOKEN_LOCATION);
-  if (!hd) {
+  if (request_downstream_host_.empty() || req_.authority.empty() ||
+      resp_.http_status / 100 == 1) {
     return;
   }
 
-  if (request_downstream_host_.empty() || req_.authority.empty()) {
+  auto hd = resp_.fs.header(NGHTTP2_HPACK_TOKEN_LOCATION);
+  if (!hd) {
     return;
   }
 

@@ -24,6 +24,8 @@
  */
 #include "nghttpx_http.h"
 
+#include <limits>
+
 #include "nghttpx_config.h"
 #include "nghttpx_log.h"
 #include "http2.h"
@@ -270,6 +272,24 @@ create_altsvc_header_value(BlockAllocator &balloc,
 
 bool check_http_scheme(std::string_view scheme, bool encrypted) {
   return encrypted ? scheme == "https"sv : scheme == "http"sv;
+}
+
+size_t compute_max_header_list_size(size_t field_buffer, size_t max_fields) {
+  constexpr auto limit = std::numeric_limits<uint32_t>::max();
+  constexpr auto overhead = 32UZ;
+  size_t extra;
+
+  if (max_fields > limit / overhead) {
+    return limit;
+  }
+
+  extra = max_fields * overhead;
+
+  if (field_buffer > limit - extra) {
+    return limit;
+  }
+
+  return field_buffer + extra;
 }
 
 } // namespace http

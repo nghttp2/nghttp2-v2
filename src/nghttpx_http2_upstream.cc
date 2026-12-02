@@ -729,6 +729,7 @@ Http2Upstream::Http2Upstream(ClientHandler *handler)
   int rv;
 
   auto config = get_config();
+  auto &httpconf = config->http;
   auto &http2conf = config->http2;
 
   auto faddr = handler_->get_upstream_addr();
@@ -772,6 +773,8 @@ Http2Upstream::Http2Upstream(ClientHandler *handler)
     http2conf.upstream.decoder_dynamic_table_size;
   settings.hpack_encoder_max_dtable_capacity =
     http2conf.upstream.encoder_dynamic_table_size;
+  settings.max_field_section_size = http::compute_max_header_list_size(
+    httpconf.request_header_field_buffer, httpconf.max_request_header_fields);
 
   if (faddr->alt_mode != UpstreamAltMode::NONE) {
     settings.initial_max_data = std::numeric_limits<int32_t>::max();
