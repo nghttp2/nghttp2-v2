@@ -113,6 +113,7 @@
 #include "nghttpx_connection.h"
 #include "nghttpx_log.h"
 #include "nghttpx_http.h"
+#include "nghttpx_downstream.h"
 #include "util.h"
 #include "app_helper.h"
 #include "tls.h"
@@ -1677,10 +1678,13 @@ void fill_default_config(Config *config) {
   auto &httpconf = config->http;
   httpconf.server_name = "nghttpx"sv;
   httpconf.no_host_rewrite = true;
-  httpconf.request_header_field_buffer = 64_k;
   httpconf.max_request_header_fields = 100;
-  httpconf.response_header_field_buffer = 64_k;
+  httpconf.request_header_field_buffer =
+    64_k + httpconf.max_request_header_fields * NGHTTPX_BUFFERED_FIELD_OVERHEAD;
   httpconf.max_response_header_fields = 500;
+  httpconf.response_header_field_buffer =
+    64_k +
+    httpconf.max_response_header_fields * NGHTTPX_BUFFERED_FIELD_OVERHEAD;
   httpconf.redirect_https_port = "443"sv;
   httpconf.max_requests = std::numeric_limits<size_t>::max();
   httpconf.xfp.add = true;
@@ -3135,11 +3139,11 @@ Options:
 
   std::println(out, R"(  --request-header-field-buffer=<SIZE>
               Set maximum buffer size for incoming HTTP request header
-              field list.  This is the sum of header name and value in
-              bytes.   If  trailer  fields  exist,  they  are  counted
-              towards this number.
+              field list.   This is the  sum of header name  and value
+              with 32 bytes  as overhead in bytes.   If trailer fields
+              exist, they are counted towards this number.
               Default: {})",
-               util::utos_unit(config->http.request_header_field_buffer));
+               config->http.request_header_field_buffer);
 
   std::println(out, R"(  --max-request-header-fields=<N>
               Set  maximum  number  of incoming  HTTP  request  header
@@ -3151,10 +3155,10 @@ Options:
   std::println(out, R"(  --response-header-field-buffer=<SIZE>
               Set  maximum  buffer  size for  incoming  HTTP  response
               header field list.   This is the sum of  header name and
-              value  in  bytes.  If  trailer  fields  exist, they  are
-              counted towards this number.
+              value with  32 bytes as  overhead in bytes.   If trailer
+              fields exist, they are counted towards this number.
               Default: {})",
-               util::utos_unit(config->http.response_header_field_buffer));
+               config->http.response_header_field_buffer);
 
   std::println(out, R"(  --max-response-header-fields=<N>
               Set  maximum number  of  incoming  HTTP response  header

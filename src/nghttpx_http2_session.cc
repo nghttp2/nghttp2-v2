@@ -841,18 +841,8 @@ int recv_header(nghttp2_conn *conn, int64_t stream_id, int32_t token,
   auto valuebuf = nghttp2_rcbuf_get_buf(value);
 
   auto &resp = downstream->response();
-  auto &httpconf = get_config()->http;
 
-  if (resp.fs.buffer_size() + namebuf.len + valuebuf.len >
-        httpconf.response_header_field_buffer ||
-      resp.fs.num_fields() >= httpconf.max_response_header_fields) {
-    if (log_enabled(INFO)) {
-      Log{INFO, downstream}
-        << "Too large or many header field size="
-        << resp.fs.buffer_size() + namebuf.len + valuebuf.len
-        << ", num=" << resp.fs.num_fields() + 1;
-    }
-
+  if (!resp.fs.verify_response_add_field_limit(namebuf.len + valuebuf.len)) {
     nghttp2_conn_shutdown_stream(conn, 0x00, stream_id, NGHTTP2_INTERNAL_ERROR);
 
     return 0;
@@ -884,18 +874,8 @@ int recv_trailer(nghttp2_conn *conn, int64_t stream_id, int32_t token,
   auto valuebuf = nghttp2_rcbuf_get_buf(value);
 
   auto &resp = downstream->response();
-  auto &httpconf = get_config()->http;
 
-  if (resp.fs.buffer_size() + namebuf.len + valuebuf.len >
-        httpconf.response_header_field_buffer ||
-      resp.fs.num_fields() >= httpconf.max_response_header_fields) {
-    if (log_enabled(INFO)) {
-      Log{INFO, downstream}
-        << "Too large or many header field size="
-        << resp.fs.buffer_size() + namebuf.len + valuebuf.len
-        << ", num=" << resp.fs.num_fields() + 1;
-    }
-
+  if (!resp.fs.verify_response_add_field_limit(namebuf.len + valuebuf.len)) {
     // We don't care trailer part exceeds header size limit; just
     // discard it.
 
@@ -943,7 +923,6 @@ std::expected<void, Error> on_response_headers(Http2Session *http2session,
 
   auto config = get_config();
   auto &loggingconf = config->logging;
-  auto &httpconf = config->http;
 
   downstream->set_expect_final_response(false);
 
@@ -982,12 +961,8 @@ std::expected<void, Error> on_response_headers(Http2Session *http2session,
 
     // For non-final response, charge the overhead to the field buffer
     // because the :status header is very small.
-    if (resp.fs.buffer_size() + NGHTTPX_NON_FINAL_RESPONSE_OVERHEAD >
-        httpconf.response_header_field_buffer) {
-      Log{INFO, downstream}
-        << "Too large header field size="
-        << resp.fs.buffer_size() + NGHTTPX_NON_FINAL_RESPONSE_OVERHEAD;
-
+    if (!resp.fs.verify_response_append_field_limit(
+          NGHTTPX_BUFFERED_FIELD_OVERHEAD)) {
       http2session->shutdown_stream(stream_id, NGHTTP2_PROTOCOL_ERROR);
 
       downstream->set_response_state(DownstreamState::MSG_RESET);
@@ -995,7 +970,7 @@ std::expected<void, Error> on_response_headers(Http2Session *http2session,
       return {};
     }
 
-    resp.fs.add_extra_buffer_size(NGHTTPX_NON_FINAL_RESPONSE_OVERHEAD);
+    resp.fs.add_extra_buffer_size(NGHTTPX_BUFFERED_FIELD_OVERHEAD);
 
     downstream->set_expect_final_response(true);
     // After Upstream::on_downstream_header_complete, Dowstream's
@@ -1334,8 +1309,7 @@ std::expected<void, Error> Http2Session::connection_made() {
     as_unsigned(http2conf.downstream.connection_window_size);
   settings.hpack_max_dtable_capacity =
     http2conf.downstream.decoder_dynamic_table_size;
-  settings.max_field_section_size = http::compute_max_header_list_size(
-    httpconf.response_header_field_buffer, httpconf.max_response_header_fields);
+  settings.max_field_section_size = httpconf.response_header_field_buffer;
 
   if (auto rv =
         nghttp2_conn_client_new(&h2conn_, &callbacks, &settings, nullptr, this);

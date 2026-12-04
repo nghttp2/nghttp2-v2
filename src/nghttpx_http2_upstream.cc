@@ -114,7 +114,6 @@ int recv_header(nghttp2_conn *conn, int64_t stream_id, int32_t token,
                 void *conn_user_data, void *stream_user_data) {
   auto namebuf = nghttp2_rcbuf_get_buf(name);
   auto valuebuf = nghttp2_rcbuf_get_buf(value);
-  auto config = get_config();
 
   auto upstream = static_cast<Http2Upstream *>(conn_user_data);
   auto downstream = static_cast<Downstream *>(stream_user_data);
@@ -124,22 +123,11 @@ int recv_header(nghttp2_conn *conn, int64_t stream_id, int32_t token,
 
   auto &req = downstream->request();
 
-  auto &httpconf = config->http;
-
-  if (req.fs.buffer_size() + namebuf.len + valuebuf.len >
-        httpconf.request_header_field_buffer ||
-      req.fs.num_fields() >= httpconf.max_request_header_fields) {
+  if (!req.fs.verify_request_add_field_limit(namebuf.len + valuebuf.len)) {
     downstream->set_stop_reading(true);
 
     if (downstream->get_response_state() == DownstreamState::MSG_COMPLETE) {
       return 0;
-    }
-
-    if (log_enabled(INFO)) {
-      Log{INFO, upstream, downstream}
-        << "Too large or many header field size="
-        << req.fs.buffer_size() + namebuf.len + valuebuf.len
-        << ", num=" << req.fs.num_fields() + 1;
     }
 
     if (!upstream->error_reply(downstream, 431)) {
@@ -170,9 +158,7 @@ int recv_trailer(nghttp2_conn *conn, int64_t stream_id, int32_t token,
                  void *conn_user_data, void *stream_user_data) {
   auto namebuf = nghttp2_rcbuf_get_buf(name);
   auto valuebuf = nghttp2_rcbuf_get_buf(value);
-  auto config = get_config();
 
-  auto upstream = static_cast<Http2Upstream *>(conn_user_data);
   auto downstream = static_cast<Downstream *>(stream_user_data);
   if (!downstream || downstream->get_stop_reading()) {
     return 0;
@@ -180,20 +166,9 @@ int recv_trailer(nghttp2_conn *conn, int64_t stream_id, int32_t token,
 
   auto &req = downstream->request();
 
-  auto &httpconf = config->http;
-
-  if (req.fs.buffer_size() + namebuf.len + valuebuf.len >
-        httpconf.request_header_field_buffer ||
-      req.fs.num_fields() >= httpconf.max_request_header_fields) {
+  if (!req.fs.verify_request_add_field_limit(namebuf.len + valuebuf.len)) {
     if (downstream->get_response_state() == DownstreamState::MSG_COMPLETE) {
       return 0;
-    }
-
-    if (log_enabled(INFO)) {
-      Log{INFO, upstream, downstream}
-        << "Too large or many header field size="
-        << req.fs.buffer_size() + namebuf.len + valuebuf.len
-        << ", num=" << req.fs.num_fields() + 1;
     }
 
     // We don't care trailer part exceeds header size limit; just
@@ -773,8 +748,7 @@ Http2Upstream::Http2Upstream(ClientHandler *handler)
     http2conf.upstream.decoder_dynamic_table_size;
   settings.hpack_encoder_max_dtable_capacity =
     http2conf.upstream.encoder_dynamic_table_size;
-  settings.max_field_section_size = http::compute_max_header_list_size(
-    httpconf.request_header_field_buffer, httpconf.max_request_header_fields);
+  settings.max_field_section_size = httpconf.request_header_field_buffer;
 
   if (faddr->alt_mode != UpstreamAltMode::NONE) {
     settings.initial_max_data = std::numeric_limits<int32_t>::max();
