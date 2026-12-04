@@ -51,6 +51,7 @@
 #  include "siphash_test.h"
 #endif // defined(ENABLE_HTTP3)
 #include "allocator_test.h"
+#include "hash_test.h"
 
 int main(int argc, char *argv[]) {
   nghttpx::create_config();
@@ -75,6 +76,7 @@ int main(int argc, char *argv[]) {
     siphash_suite,
 #endif // defined(ENABLE_HTTP3)
     allocator_suite,
+    hash_suite,
     {},
   };
   const MunitSuite suite = {

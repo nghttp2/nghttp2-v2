@@ -138,6 +138,7 @@ NGHTTPX_SRCS = \
 	util.cc util.h http2.cc http2.h timegm.c timegm.h base64.h \
 	app_helper.cc app_helper.h \
 	tls.cc tls.h ssl_compat.h \
+	hash.cc hash.h \
 	network.cc network.h \
 	nghttpx_config.cc nghttpx_config.h \
 	nghttpx_accept_handler.cc nghttpx_accept_handler.h \
@@ -241,6 +242,7 @@ nghttpx_unittest_SOURCES = nghttpx-unittest.cc \
 	base64_test.cc base64_test.h \
 	network_test.cc network_test.h \
 	allocator_test.cc allocator_test.h \
+	hash_test.cc hash_test.h \
 	$(top_srcdir)/tests/munit/munit.c $(top_srcdir)/tests/munit/munit.h \
 	$(top_srcdir)/tests/munit/munitxx.h
 if ENABLE_HTTP3

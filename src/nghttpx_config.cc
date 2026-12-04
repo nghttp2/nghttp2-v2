@@ -3364,16 +3364,20 @@ std::expected<void, Error> parse_config(
       });
   case NGHTTPX_OPTID_REQUEST_HEADER_FIELD_BUFFER:
     return parse_uint_with_unit<size_t>(opt, optarg)
-      .transform(
-        [config](auto &&r) { config->http.request_header_field_buffer = r; });
+      .transform([config](auto &&r) {
+        config->http.request_header_field_buffer = std::min(
+          static_cast<size_t>(std::numeric_limits<uint32_t>::max() / 2), r);
+      });
   case NGHTTPX_OPTID_MAX_REQUEST_HEADER_FIELDS:
     return parse_uint<size_t>(opt, optarg).transform([config](auto &&r) {
       config->http.max_request_header_fields = r;
     });
   case NGHTTPX_OPTID_RESPONSE_HEADER_FIELD_BUFFER:
     return parse_uint_with_unit<size_t>(opt, optarg)
-      .transform(
-        [config](auto &&r) { config->http.response_header_field_buffer = r; });
+      .transform([config](auto &&r) {
+        config->http.response_header_field_buffer = std::min(
+          static_cast<size_t>(std::numeric_limits<uint32_t>::max() / 2), r);
+      });
   case NGHTTPX_OPTID_MAX_RESPONSE_HEADER_FIELDS:
     return parse_uint<size_t>(opt, optarg).transform([config](auto &&r) {
       config->http.max_response_header_fields = r;
