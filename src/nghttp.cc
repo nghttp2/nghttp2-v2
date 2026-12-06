@@ -834,7 +834,14 @@ void check_response_header(nghttp2_conn *conn, Request *req) {
     return;
   } else if (req->continue_timer) {
     // A final response stops any pending Expect/Continue handshake.
-    req->continue_timer->stop();
+    if (req->status / 100 != 2) {
+      if (ev_is_active(&req->continue_timer->timer)) {
+        req->continue_timer->stop();
+        req->continue_timer->rejected = true;
+      }
+    } else {
+      req->continue_timer->dispatch_continue();
+    }
   }
 
   req->expect_final_response = false;
@@ -1038,6 +1045,22 @@ int recv_data(nghttp2_conn *conn, int64_t stream_id, const uint8_t *data,
 } // namespace
 
 namespace {
+void cancel_unsent_request_body(nghttp2_conn *conn, Request *req) {
+  if (!req->continue_timer) {
+    return;
+  }
+
+  if (ev_is_active(&req->continue_timer->timer)) {
+    req->continue_timer->stop();
+  } else if (!req->continue_timer->rejected) {
+    return;
+  }
+
+  nghttp2_conn_shutdown_stream(conn, 0x00, req->stream_id, NGHTTP2_NO_ERROR);
+}
+} // namespace
+
+namespace {
 int end_stream_remote(nghttp2_conn *conn, int64_t stream_id,
                       void *conn_user_data, void *stream_user_data) {
   auto client = get_client(conn_user_data);
@@ -1048,6 +1071,7 @@ int end_stream_remote(nghttp2_conn *conn, int64_t stream_id,
 
   req->record_response_end_time();
   ++client->success;
+  cancel_unsent_request_body(conn, req);
 
   return 0;
 }

@@ -129,6 +129,7 @@ struct ContinueTimer {
 
   struct ev_loop *loop;
   ev_timer timer;
+  bool rejected{};
 };
 
 struct Request {
