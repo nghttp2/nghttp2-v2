@@ -52,6 +52,7 @@
 #endif // defined(ENABLE_HTTP3)
 #include "allocator_test.h"
 #include "hash_test.h"
+#include "nghttpx_downstream_queue_test.h"
 
 int main(int argc, char *argv[]) {
   nghttpx::create_config();
@@ -66,6 +67,7 @@ int main(int argc, char *argv[]) {
     nghttpx::router_suite,
     nghttpx::http2_suite,
     nghttpx::util_suite,
+    nghttpx::downstream_queue_suite,
     gzip_suite,
     buffer_suite,
     memchunk_suite,
