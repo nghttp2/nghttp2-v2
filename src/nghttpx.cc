@@ -157,6 +157,8 @@ constexpr auto ENV_QUIC_WORKER_PROCESS_PREFIX =
 struct StartupConfig {
   // This contains all options given in command-line.
   std::vector<std::pair<std::string_view, std::string_view>> cmdcfgs;
+  // true if --conf is used in command-line.
+  bool conf_path_set;
   // The current working directory where this process started.
   char *cwd;
   // The pointer to original argv (not sure why we have this?)
@@ -3499,6 +3501,9 @@ std::expected<void, Error> process_options(
       return rv;
     }
     assert(include_set.empty());
+  } else if (suconfig.conf_path_set) {
+    Log{FATAL} << "Could not find configuration file " << config->conf_path;
+    return std::unexpected{Error::IO};
   }
 
   // Reopen log files using configurations in file
@@ -4223,6 +4228,7 @@ int main(int argc, char **argv) {
         // --conf
         mod_config()->conf_path =
           make_string_ref(mod_config()->balloc, std::string_view{optarg});
+        suconfig.conf_path_set = true;
         break;
       case 14:
         // --syslog-facility
