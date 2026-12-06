@@ -114,6 +114,11 @@ static const nghttp2_nv pri_reqnva[] = {
   MAKE_NV("priority", "u=2,i"),
 };
 
+static const nghttp2_nv connect_reqnva[] = {
+  MAKE_NV(":method", "CONNECT"),
+  MAKE_NV(":authority", "example.com"),
+};
+
 static const nghttp2_nv respnva[] = {
   MAKE_NV(":status", "200"),
   MAKE_NV("server", "libnghttp2 server"),
@@ -12847,8 +12852,12 @@ void test_nghttp2_conn_tx_flow_control(void) {
   nghttp2_conn_del(conn);
 }
 
+typedef struct check_http_header_opts {
+  int connect_method;
+} check_http_header_opts;
+
 static void check_http_header(const nghttp2_nv *nva, size_t nvlen, int request,
-                              int fail) {
+                              int fail, check_http_header_opts check_opts) {
   const nghttp2_mem *mem = nghttp2_mem_default();
   uint8_t outbuf[16384];
   uint8_t rawbuf[4096];
@@ -12908,8 +12917,13 @@ static void check_http_header(const nghttp2_nv *nva, size_t nvlen, int request,
     setup_default_client_with_options(&conn, opts);
     read_server_preface(conn, NULL, 0, 0);
 
-    stream_id = nghttp2_conn_submit_request(conn, reqnva,
-                                            nghttp2_arraylen(reqnva), NULL, 0);
+    if (check_opts.connect_method) {
+      stream_id = nghttp2_conn_submit_request(
+        conn, connect_reqnva, nghttp2_arraylen(connect_reqnva), NULL, 0);
+    } else {
+      stream_id = nghttp2_conn_submit_request(
+        conn, reqnva, nghttp2_arraylen(reqnva), NULL, 0);
+    }
 
     assert_int64(0x01, ==, stream_id);
 
@@ -12937,19 +12951,29 @@ static void check_http_header(const nghttp2_nv *nva, size_t nvlen, int request,
 }
 
 static void check_http_resp_header_ok(const nghttp2_nv *nva, size_t nvlen) {
-  check_http_header(nva, nvlen, /* request = */ 0, /* fail = */ 0);
+  check_http_header(nva, nvlen, /* request = */ 0, /* fail = */ 0,
+                    (check_http_header_opts){0});
+}
+
+static void
+check_http_resp_header_ok_with_options(const nghttp2_nv *nva, size_t nvlen,
+                                       check_http_header_opts opts) {
+  check_http_header(nva, nvlen, /* request = */ 0, /* fail = */ 0, opts);
 }
 
 static void check_http_resp_header_err(const nghttp2_nv *nva, size_t nvlen) {
-  check_http_header(nva, nvlen, /* request = */ 0, /* fail = */ 1);
+  check_http_header(nva, nvlen, /* request = */ 0, /* fail = */ 1,
+                    (check_http_header_opts){0});
 }
 
 static void check_http_req_header_ok(const nghttp2_nv *nva, size_t nvlen) {
-  check_http_header(nva, nvlen, /* request = */ 1, /* fail = */ 0);
+  check_http_header(nva, nvlen, /* request = */ 1, /* fail = */ 0,
+                    (check_http_header_opts){0});
 }
 
 static void check_http_req_header_err(const nghttp2_nv *nva, size_t nvlen) {
-  check_http_header(nva, nvlen, /* request = */ 1, /* fail = */ 1);
+  check_http_header(nva, nvlen, /* request = */ 1, /* fail = */ 1,
+                    (check_http_header_opts){0});
 }
 
 void test_nghttp2_conn_http_resp_header(void) {
@@ -13077,6 +13101,11 @@ void test_nghttp2_conn_http_resp_header(void) {
   check_http_resp_header_ok(cl204_resnva, nghttp2_arraylen(cl204_resnva));
   check_http_resp_header_err(clnonzero204_resnva,
                              nghttp2_arraylen(clnonzero204_resnva));
+  check_http_resp_header_ok_with_options(clnonzero204_resnva,
+                                         nghttp2_arraylen(clnonzero204_resnva),
+                                         (check_http_header_opts){
+                                           .connect_method = 1,
+                                         });
   check_http_resp_header_err(status101_resnva,
                              nghttp2_arraylen(status101_resnva));
   check_http_resp_header_err(invalidte_resnva,
@@ -13490,6 +13519,11 @@ void test_nghttp2_conn_http_content_length(void) {
     MAKE_NV("te", "trailers"),
     MAKE_NV("content-length", "9000000000"),
   };
+  static const nghttp2_nv cl204_respnva[] = {
+    MAKE_NV(":status", "204"),
+    MAKE_NV("te", "trailers"),
+    MAKE_NV("content-length", "9000000000"),
+  };
   const nghttp2_mem *mem = nghttp2_mem_default();
   uint8_t rawbuf[16384];
   uint8_t outbuf[16384];
@@ -13555,6 +13589,50 @@ void test_nghttp2_conn_http_content_length(void) {
   assert_not_null(stream);
   assert_int64(9000000000LL, ==, stream->rx.http.content_length);
   assert_int32(200, ==, stream->rx.http.status_code);
+
+  stream_id = nghttp2_conn_submit_request(
+    conn, connect_reqnva, nghttp2_arraylen(connect_reqnva), NULL, NULL);
+
+  assert_int64(0x03, ==, stream_id);
+
+  nwrite = nghttp2_conn_write(conn, outbuf, sizeof(outbuf), ++ts);
+
+  assert_ptrdiff(0, <, nwrite);
+
+  nghttp2_buf_reset(&hbuf);
+  rv = nghttp2_hpack_encoder_write(&enc, &hbuf, cl204_respnva,
+                                   nghttp2_arraylen(cl204_respnva));
+
+  assert_int(0, ==, rv);
+
+  fr.headers = (nghttp2_frame_headers){
+    .hd =
+      {
+        .type = NGHTTP2_FRAME_HEADERS,
+        .flags = NGHTTP2_HEADERS_FLAG_END_HEADERS,
+        .stream_id = stream_id,
+      },
+    .field_block = hbuf.pos,
+    .field_blocklen = nghttp2_buf_len(&hbuf),
+  };
+
+  fr.headers.hd.len =
+    (uint32_t)nghttp2_frame_encode_headers_payloadlen(&fr.headers);
+
+  nghttp2_buf_reset(&buf);
+  rv = nghttp2_frame_encode_headers(&buf, &fr.headers);
+
+  assert_int(0, ==, rv);
+
+  rv = nghttp2_conn_read(conn, buf.pos, nghttp2_buf_len(&buf), ++ts);
+
+  assert_int(0, ==, rv);
+
+  stream = nghttp2_conn_find_stream(conn, stream_id);
+
+  assert_not_null(stream);
+  assert_int64(-1, ==, stream->rx.http.content_length);
+  assert_int32(204, ==, stream->rx.http.status_code);
 
   nghttp2_hpack_encoder_free(&enc);
   nghttp2_conn_del(conn);
@@ -14205,10 +14283,6 @@ void test_nghttp2_conn_http_non_final_response(void) {
 }
 
 void test_nghttp2_conn_http_trailers(void) {
-  static const nghttp2_nv connect_reqnva[] = {
-    MAKE_NV(":method", "CONNECT"),
-    MAKE_NV(":authority", "localhost"),
-  };
   static const nghttp2_nv cl_trnva[] = {
     MAKE_NV("content-length", "0"),
   };
@@ -15495,10 +15569,6 @@ void test_nghttp2_conn_http_ignore_content_length(void) {
 }
 
 void test_nghttp2_conn_http_record_request_method(void) {
-  static const nghttp2_nv connect_reqnva[] = {
-    MAKE_NV(":authority", "localhost"),
-    MAKE_NV(":method", "CONNECT"),
-  };
   static const nghttp2_nv head_reqnva[] = {
     MAKE_NV(":authority", "localhost"),
     MAKE_NV(":method", "HEAD"),
