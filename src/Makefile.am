@@ -232,6 +232,7 @@ nghttpx_unittest_SOURCES = nghttpx-unittest.cc \
 	nghttpx_connection_handler_test.cc nghttpx_connection_handler_test.h \
 	nghttpx_http_test.cc nghttpx_http_test.h \
 	nghttpx_router_test.cc nghttpx_router_test.h \
+	nghttpx_downstream_queue_test.cc nghttpx_downstream_queue_test.h \
 	http2_test.cc http2_test.h \
 	util_test.cc util_test.h \
 	nghttp2_gzip_test.c nghttp2_gzip_test.h \

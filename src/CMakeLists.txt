@@ -189,6 +189,7 @@ if(ENABLE_APP)
       nghttpx_connection_handler_test.cc
       nghttpx_http_test.cc
       nghttpx_router_test.cc
+      nghttpx_downstream_queue_test.cc
       http2_test.cc
       util_test.cc
       nghttp2_gzip_test.c
