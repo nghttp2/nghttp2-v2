@@ -44,6 +44,7 @@ int nghttp2_rcbuf_new(nghttp2_rcbuf **rcbuf_ptr, size_t size,
   (*rcbuf_ptr)->base = p + sizeof(nghttp2_rcbuf);
   (*rcbuf_ptr)->len = size;
   (*rcbuf_ptr)->ref = 1;
+  (*rcbuf_ptr)->flags = 0;
 
   return 0;
 }
