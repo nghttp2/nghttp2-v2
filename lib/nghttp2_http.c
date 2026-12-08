@@ -316,6 +316,54 @@ int nghttp2_check_path(const uint8_t *value, size_t len) {
   return 1;
 }
 
+static int check_field_value(nghttp2_rcbuf *value) {
+  if (value->flags & NGHTTP2_HPACK_VALUE_FLAG_VALIDATED) {
+    return (value->flags & NGHTTP2_HPACK_VALUE_FLAG_OK) != 0;
+  }
+
+  if (nghttp2_check_field_value(value->base, value->len)) {
+    if (!nghttp2_rcbuf_is_static(value)) {
+      value->flags |=
+        NGHTTP2_HPACK_VALUE_FLAG_VALIDATED | NGHTTP2_HPACK_VALUE_FLAG_OK;
+    }
+
+    return 1;
+  }
+
+  if (!nghttp2_rcbuf_is_static(value)) {
+    value->flags |= NGHTTP2_HPACK_VALUE_FLAG_VALIDATED;
+  }
+
+  return 0;
+}
+
+#define check_specific_value_def(NAME, VALIDATOR)                              \
+  static int check_##NAME##_value(nghttp2_rcbuf *value) {                      \
+    if (value->flags & NGHTTP2_HPACK_VALUE_FLAG_SPECIFIC_VALIDATED) {          \
+      return (value->flags & NGHTTP2_HPACK_VALUE_FLAG_SPECIFIC_OK) != 0;       \
+    }                                                                          \
+                                                                               \
+    if (VALIDATOR(value->base, value->len)) {                                  \
+      if (!nghttp2_rcbuf_is_static(value)) {                                   \
+        value->flags |= NGHTTP2_HPACK_VALUE_FLAG_SPECIFIC_VALIDATED |          \
+                        NGHTTP2_HPACK_VALUE_FLAG_SPECIFIC_OK;                  \
+      }                                                                        \
+                                                                               \
+      return 1;                                                                \
+    }                                                                          \
+                                                                               \
+    if (!nghttp2_rcbuf_is_static(value)) {                                     \
+      value->flags |= NGHTTP2_HPACK_VALUE_FLAG_SPECIFIC_VALIDATED;             \
+    }                                                                          \
+                                                                               \
+    return 0;                                                                  \
+  }
+
+check_specific_value_def(authority, nghttp2_check_authority)
+check_specific_value_def(method, check_method)
+check_specific_value_def(path, nghttp2_check_path)
+check_specific_value_def(scheme, check_scheme)
+
 static int http_request_on_header(nghttp2_http_state *http,
                                   const nghttp2_hpack_nv *nv, int trailers,
                                   int connect_protocol) {
@@ -323,13 +371,13 @@ static int http_request_on_header(nghttp2_http_state *http,
 
   switch (nv->token) {
   case NGHTTP2_HPACK_TOKEN__AUTHORITY:
-    if (!nghttp2_check_authority(nv->value->base, nv->value->len) ||
+    if (!check_authority_value(nv->value) ||
         !check_pseudo_header(http, nv, NGHTTP2_HTTP_FLAG__AUTHORITY)) {
       return NGHTTP2_ERR_MALFORMED_HTTP_HEADER;
     }
     break;
   case NGHTTP2_HPACK_TOKEN__METHOD:
-    if (!check_method(nv->value->base, nv->value->len) ||
+    if (!check_method_value(nv->value) ||
         !check_pseudo_header(http, nv, NGHTTP2_HTTP_FLAG__METHOD)) {
       return NGHTTP2_ERR_MALFORMED_HTTP_HEADER;
     }
@@ -356,7 +404,7 @@ static int http_request_on_header(nghttp2_http_state *http,
     }
     break;
   case NGHTTP2_HPACK_TOKEN__PATH:
-    if (!nghttp2_check_path(nv->value->base, nv->value->len) ||
+    if (!check_path_value(nv->value) ||
         !check_pseudo_header(http, nv, NGHTTP2_HTTP_FLAG__PATH)) {
       return NGHTTP2_ERR_MALFORMED_HTTP_HEADER;
     }
@@ -367,7 +415,7 @@ static int http_request_on_header(nghttp2_http_state *http,
     }
     break;
   case NGHTTP2_HPACK_TOKEN__SCHEME:
-    if (!check_scheme(nv->value->base, nv->value->len) ||
+    if (!check_scheme_value(nv->value) ||
         !check_pseudo_header(http, nv, NGHTTP2_HTTP_FLAG__SCHEME)) {
       return NGHTTP2_ERR_MALFORMED_HTTP_HEADER;
     }
@@ -379,14 +427,13 @@ static int http_request_on_header(nghttp2_http_state *http,
     }
     break;
   case NGHTTP2_HPACK_TOKEN__PROTOCOL:
-    if (!connect_protocol ||
-        !nghttp2_check_field_value(nv->value->base, nv->value->len) ||
+    if (!connect_protocol || !check_field_value(nv->value) ||
         !check_pseudo_header(http, nv, NGHTTP2_HTTP_FLAG__PROTOCOL)) {
       return NGHTTP2_ERR_MALFORMED_HTTP_HEADER;
     }
     break;
   case NGHTTP2_HPACK_TOKEN_HOST:
-    if (!nghttp2_check_authority(nv->value->base, nv->value->len)) {
+    if (!check_authority_value(nv->value)) {
       return NGHTTP2_ERR_REMOVE_HTTP_HEADER;
     }
     if (!check_pseudo_header(http, nv, NGHTTP2_HTTP_FLAG_HOST)) {
@@ -429,7 +476,7 @@ static int http_request_on_header(nghttp2_http_state *http,
     }
     break;
   case NGHTTP2_HPACK_TOKEN_PRIORITY:
-    if (!nghttp2_check_field_value(nv->value->base, nv->value->len)) {
+    if (!check_field_value(nv->value)) {
       http->flags &= ~NGHTTP2_HTTP_FLAG_PRIORITY;
       http->flags |= NGHTTP2_HTTP_FLAG_BAD_PRIORITY;
 
@@ -458,7 +505,7 @@ static int http_request_on_header(nghttp2_http_state *http,
       return NGHTTP2_ERR_MALFORMED_HTTP_HEADER;
     }
 
-    if (!nghttp2_check_field_value(nv->value->base, nv->value->len)) {
+    if (!check_field_value(nv->value)) {
       return NGHTTP2_ERR_REMOVE_HTTP_HEADER;
     }
   }
@@ -532,7 +579,7 @@ static int http_response_on_header(nghttp2_http_state *http,
       return NGHTTP2_ERR_MALFORMED_HTTP_HEADER;
     }
 
-    if (!nghttp2_check_field_value(nv->value->base, nv->value->len)) {
+    if (!check_field_value(nv->value)) {
       return NGHTTP2_ERR_REMOVE_HTTP_HEADER;
     }
   }
@@ -540,7 +587,7 @@ static int http_response_on_header(nghttp2_http_state *http,
   return 0;
 }
 
-static int http_check_nonempty_field_name(const uint8_t *name, size_t len);
+static int http_check_nonempty_field_name(nghttp2_rcbuf *name);
 
 int nghttp2_http_on_header(nghttp2_http_state *http, const nghttp2_hpack_nv *nv,
                            int request, int trailers, int connect_protocol) {
@@ -559,7 +606,7 @@ int nghttp2_http_on_header(nghttp2_http_state *http, const nghttp2_hpack_nv *nv,
   } else {
     http->flags |= NGHTTP2_HTTP_FLAG_PSEUDO_HEADER_DISALLOWED;
 
-    switch (http_check_nonempty_field_name(nv->name->base, nv->name->len)) {
+    switch (http_check_nonempty_field_name(nv->name)) {
     case 0:
       return NGHTTP2_ERR_REMOVE_HTTP_HEADER;
     case -1:
@@ -710,20 +757,47 @@ int nghttp2_check_field_name(const uint8_t *name, size_t len) {
 }
 
 /* http_check_nonempty_field_name validates regular header name
-   pointed by |name| of length |len|.  |len| must be greater than
-   zero.  This function returns 1 if it succeeds, or -1 if the name
-   contains a character in [A-Z], otherwise 0. */
-static int http_check_nonempty_field_name(const uint8_t *name, size_t len) {
-  const uint8_t *last;
+   |name|.  |name->len| must be greater than zero.  This function
+   returns 1 if it succeeds, or -1 if the name contains a character in
+   [A-Z], otherwise 0. */
+static int http_check_nonempty_field_name(nghttp2_rcbuf *name) {
+  const uint8_t *first, *last;
   int rv = 1;
 
-  for (last = name + len; name != last; ++name) {
-    switch (VALID_FIELD_NAME_CHARS[*name]) {
+  if (name->flags & NGHTTP2_HPACK_NAME_FLAG_VALIDATED) {
+    if (name->flags & NGHTTP2_HPACK_NAME_FLAG_OK) {
+      return 1;
+    }
+
+    if (name->flags & NGHTTP2_HPACK_NAME_FLAG_UPCASE) {
+      return -1;
+    }
+
+    return 0;
+  }
+
+  for (first = name->base, last = name->base + name->len; first != last;
+       ++first) {
+    switch (VALID_FIELD_NAME_CHARS[*first]) {
     case -1:
+      if (!nghttp2_rcbuf_is_static(name)) {
+        name->flags |=
+          NGHTTP2_HPACK_NAME_FLAG_VALIDATED | NGHTTP2_HPACK_NAME_FLAG_UPCASE;
+      }
+
       return -1;
     case 0:
       rv = 0;
       break;
+    }
+  }
+
+  if (!nghttp2_rcbuf_is_static(name)) {
+    if (rv) {
+      name->flags |=
+        NGHTTP2_HPACK_NAME_FLAG_VALIDATED | NGHTTP2_HPACK_NAME_FLAG_OK;
+    } else {
+      name->flags |= NGHTTP2_HPACK_NAME_FLAG_VALIDATED;
     }
   }
 
