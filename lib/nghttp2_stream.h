@@ -133,6 +133,16 @@ typedef struct nghttp2_http_state {
   uint32_t flags;
 } nghttp2_http_state;
 
+/* NGHTTP2_SCHEDQ_MAX_CYCLE_GAP is the maximum gap between 2 streams
+   in the same queue.  If a - b <= NGHTTP2_SCHEDQ_MAX_CYCLE_GAP, then
+   a >= b. */
+#define NGHTTP2_SCHEDQ_MAX_CYCLE_GAP (1ULL << 24)
+
+typedef struct nghttp2_schedq {
+  nghttp2_pq pq;
+  uint64_t max_cycle;
+} nghttp2_schedq;
+
 typedef struct nghttp2_stream_callbacks {
   nghttp2_end_stream end_stream_local;
   nghttp2_write_stream_data_offset write_stream_data_offset;
@@ -215,10 +225,10 @@ int nghttp2_stream_require_strmq(const nghttp2_stream *stream);
 
 int nghttp2_stream_require_schedule(const nghttp2_stream *stream);
 
-int nghttp2_stream_schedule(nghttp2_stream *stream, nghttp2_pq *pq,
+int nghttp2_stream_schedule(nghttp2_stream *stream, nghttp2_schedq *schedq,
                             uint64_t nwrite);
 
-void nghttp2_stream_unschedule(nghttp2_stream *stream, nghttp2_pq *pq);
+void nghttp2_stream_unschedule(nghttp2_stream *stream, nghttp2_schedq *schedq);
 
 int nghttp2_stream_add_tx_max_offset(nghttp2_stream *stream, uint64_t delta,
                                      size_t write_stream_data_thresh);

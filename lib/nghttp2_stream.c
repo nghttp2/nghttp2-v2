@@ -302,15 +302,28 @@ static uint64_t pq_get_first_cycle(const nghttp2_pq *pq) {
   return top->sched.cycle;
 }
 
-int nghttp2_stream_schedule(nghttp2_stream *stream, nghttp2_pq *pq,
+static void schedq_update_max_cycle(nghttp2_schedq *schedq, uint64_t cycle) {
+  if (cycle - schedq->max_cycle <= NGHTTP2_SCHEDQ_MAX_CYCLE_GAP) {
+    schedq->max_cycle = cycle;
+  }
+}
+
+int nghttp2_stream_schedule(nghttp2_stream *stream, nghttp2_schedq *schedq,
                             uint64_t nwrite) {
+  nghttp2_pq *pq = &schedq->pq;
   uint64_t penalty = nghttp2_max(1, nwrite);
 
   if (stream->sched.pe.index == NGHTTP2_PQ_BAD_INDEX) {
-    stream->sched.cycle =
-      pq_get_first_cycle(pq) +
-      ((nwrite == 0 || !stream->sched.pri.inc) ? 0 : penalty);
-  } else if (nwrite > 0) {
+    if (!stream->sched.pri.inc) {
+      stream->sched.cycle = pq_get_first_cycle(pq);
+    } else {
+      if (nwrite) {
+        schedq_update_max_cycle(schedq, pq_get_first_cycle(pq) + penalty);
+      }
+
+      stream->sched.cycle = schedq->max_cycle;
+    }
+  } else if (nwrite) {
     if (!stream->sched.pri.inc || nghttp2_pq_size(pq) == 1) {
       return 0;
     }
@@ -318,6 +331,8 @@ int nghttp2_stream_schedule(nghttp2_stream *stream, nghttp2_pq *pq,
     nghttp2_pq_remove(pq, &stream->sched.pe);
     stream->sched.pe.index = NGHTTP2_PQ_BAD_INDEX;
     stream->sched.cycle += penalty;
+
+    schedq_update_max_cycle(schedq, stream->sched.cycle);
   } else {
     return 0;
   }
@@ -325,13 +340,17 @@ int nghttp2_stream_schedule(nghttp2_stream *stream, nghttp2_pq *pq,
   return nghttp2_pq_push(pq, &stream->sched.pe);
 }
 
-void nghttp2_stream_unschedule(nghttp2_stream *stream, nghttp2_pq *pq) {
+void nghttp2_stream_unschedule(nghttp2_stream *stream, nghttp2_schedq *schedq) {
   if (stream->sched.pe.index == NGHTTP2_PQ_BAD_INDEX) {
     return;
   }
 
-  nghttp2_pq_remove(pq, &stream->sched.pe);
+  nghttp2_pq_remove(&schedq->pq, &stream->sched.pe);
   stream->sched.pe.index = NGHTTP2_PQ_BAD_INDEX;
+
+  if (nghttp2_pq_empty(&schedq->pq)) {
+    schedq->max_cycle = 0;
+  }
 }
 
 int nghttp2_stream_add_tx_max_offset(nghttp2_stream *stream, uint64_t delta,
