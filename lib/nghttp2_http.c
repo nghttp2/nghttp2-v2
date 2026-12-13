@@ -433,7 +433,7 @@ static int http_request_on_header(nghttp2_http_state *http,
     }
     break;
   case NGHTTP2_HPACK_TOKEN_HOST:
-    if (!check_authority_value(nv->value)) {
+    if (trailers || !check_authority_value(nv->value)) {
       return NGHTTP2_ERR_REMOVE_HTTP_HEADER;
     }
     if (!check_pseudo_header(http, nv, NGHTTP2_HTTP_FLAG_HOST)) {
