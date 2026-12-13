@@ -176,7 +176,7 @@ struct nghttp2_conn {
   } tx;
 
   struct {
-    nghttp2_pq pq[NGHTTP2_URGENCY_LEVELS];
+    nghttp2_schedq schedq[NGHTTP2_URGENCY_LEVELS];
     /* stream points to the stream that has a frame not fully sent.
        HEADERS and DATA frames are those frames that can span across
        multiple write calls. */

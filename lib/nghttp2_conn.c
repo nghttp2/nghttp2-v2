@@ -327,8 +327,6 @@ static int conn_call_shutdown(nghttp2_conn *conn, uint32_t last_stream_id,
   return 0;
 }
 
-#define NGHTTP2_MAX_CYCLE_GAP (1ULL << 24)
-
 static int cycle_less(const nghttp2_pq_entry *lhsx,
                       const nghttp2_pq_entry *rhsx) {
   const nghttp2_stream *lhs = nghttp2_struct_of(lhsx, nghttp2_stream, sched);
@@ -338,7 +336,7 @@ static int cycle_less(const nghttp2_pq_entry *lhsx,
     return lhs->stream_id < rhs->stream_id;
   }
 
-  return rhs->sched.cycle - lhs->sched.cycle <= NGHTTP2_MAX_CYCLE_GAP;
+  return rhs->sched.cycle - lhs->sched.cycle <= NGHTTP2_SCHEDQ_MAX_CYCLE_GAP;
 }
 
 static void conn_update_timestamp(nghttp2_conn *conn, nghttp2_tstamp ts) {
@@ -484,8 +482,8 @@ static int conn_new(nghttp2_conn **pconn, int callbacks_version,
   nghttp2_ratelim_init(&conn->grlim, settings->glitch_ratelim_burst,
                        settings->glitch_ratelim_rate, settings->initial_ts);
 
-  for (i = 0; i < nghttp2_arraylen(conn->sched.pq); ++i) {
-    nghttp2_pq_init(&conn->sched.pq[i], cycle_less, mem);
+  for (i = 0; i < nghttp2_arraylen(conn->sched.schedq); ++i) {
+    nghttp2_pq_init(&conn->sched.schedq[i].pq, cycle_less, mem);
   }
 
   nghttp2_static_ringbuf_ping_data_init(&conn->rx.ping.data);
@@ -550,8 +548,8 @@ void nghttp2_conn_del(nghttp2_conn *conn) {
   nghttp2_hpack_decoder_free(&conn->rx.hdec);
   nghttp2_hpack_encoder_free(&conn->tx.henc);
 
-  for (i = 0; i < nghttp2_arraylen(conn->sched.pq); ++i) {
-    nghttp2_pq_free(&conn->sched.pq[i]);
+  for (i = 0; i < nghttp2_arraylen(conn->sched.schedq); ++i) {
+    nghttp2_pq_free(&conn->sched.schedq[i].pq);
   }
 
   nghttp2_map_each(&conn->streams, stream_delete, (void *)mem);
@@ -3021,8 +3019,8 @@ nghttp2_stream *nghttp2_conn_get_next_tx_stream(nghttp2_conn *conn) {
 
   assert(!conn->sched.stream_inprogress);
 
-  for (i = 0; i < nghttp2_arraylen(conn->sched.pq); ++i) {
-    pq = &conn->sched.pq[i];
+  for (i = 0; i < nghttp2_arraylen(conn->sched.schedq); ++i) {
+    pq = &conn->sched.schedq[i].pq;
     if (nghttp2_pq_empty(pq)) {
       continue;
     }
@@ -3464,18 +3462,18 @@ int nghttp2_conn_write_connection_wide_frames(nghttp2_conn *conn,
   return 0;
 }
 
-static nghttp2_pq *conn_get_sched_pq(nghttp2_conn *conn,
-                                     nghttp2_stream *stream) {
+static nghttp2_schedq *conn_get_schedq(nghttp2_conn *conn,
+                                       nghttp2_stream *stream) {
   assert(stream->sched.pri.urgency < NGHTTP2_URGENCY_LEVELS);
 
-  return &conn->sched.pq[stream->sched.pri.urgency];
+  return &conn->sched.schedq[stream->sched.pri.urgency];
 }
 
 int nghttp2_conn_schedule_stream(nghttp2_conn *conn, nghttp2_stream *stream) {
   int rv;
 
   /* Assume that stream stays on the same urgency level */
-  rv = nghttp2_stream_schedule(stream, conn_get_sched_pq(conn, stream),
+  rv = nghttp2_stream_schedule(stream, conn_get_schedq(conn, stream),
                                stream->sched.unscheduled_nwrite);
   if (rv != 0) {
     return rv;
@@ -3489,7 +3487,7 @@ int nghttp2_conn_schedule_stream(nghttp2_conn *conn, nghttp2_stream *stream) {
 void nghttp2_conn_unschedule_stream(nghttp2_conn *conn,
                                     nghttp2_stream *stream) {
   /* Assume that stream stays on the same urgency level */
-  nghttp2_stream_unschedule(stream, conn_get_sched_pq(conn, stream));
+  nghttp2_stream_unschedule(stream, conn_get_schedq(conn, stream));
 }
 
 static void conn_rst_stream(nghttp2_conn *conn, nghttp2_stream *stream,
