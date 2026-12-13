@@ -1804,12 +1804,13 @@ static int conn_recv_priority_update(nghttp2_conn *conn,
 
   stream->flags |= NGHTTP2_STREAM_FLAG_PRIORITY_UPDATE_RECVED;
 
-  if (stream->flags & NGHTTP2_STREAM_FLAG_SHUT_WR) {
+  if (stream->flags &
+      (NGHTTP2_STREAM_FLAG_SHUT_WR | NGHTTP2_STREAM_FLAG_SERVER_PRIORITY_SET)) {
     return 0;
   }
 
   if (nghttp2_http_parse_priority(&pri, fr->pri, fr->prilen) != 0) {
-    return 0;
+    return NGHTTP2_ERR_PROTO;
   }
 
   return conn_update_stream_priority(conn, stream, &pri);

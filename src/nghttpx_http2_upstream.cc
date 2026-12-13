@@ -1514,14 +1514,29 @@ Http2Upstream::on_downstream_header_complete(Downstream *downstream) {
                    nva.size());
   }
 
-  if (auto priority = resp.fs.header(NGHTTP2_HPACK_TOKEN_PRIORITY); priority) {
-    nghttp2_pri pri;
+  if (nghttp2_pri client_pri;
+      nghttp2_conn_get_stream_priority(conn_, &client_pri,
+                                       downstream->get_stream_id()) == 0) {
+    auto pri = client_pri;
+    auto pri_ok = false;
 
-    if (nghttp2_conn_get_stream_priority(conn_, &pri,
-                                         downstream->get_stream_id()) == 0 &&
-        nghttp2_pri_parse_priority(
-          &pri, reinterpret_cast<const uint8_t *>(priority->value.data()),
-          priority->value.size()) == 0) {
+    for (const auto &kv : resp.fs.headers()) {
+      if (kv.token != NGHTTP2_HPACK_TOKEN_PRIORITY) {
+        continue;
+      }
+
+      if (nghttp2_pri_parse_priority(
+            &pri, &client_pri,
+            reinterpret_cast<const uint8_t *>(kv.value.data()),
+            kv.value.size()) != 0) {
+        pri_ok = false;
+        break;
+      }
+
+      pri_ok = true;
+    }
+
+    if (pri_ok) {
       if (auto rv = nghttp2_conn_set_server_stream_priority(
             conn_, downstream->get_stream_id(), &pri);
           rv != 0) {

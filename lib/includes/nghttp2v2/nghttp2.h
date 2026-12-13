@@ -2275,8 +2275,18 @@ typedef struct NGHTTP2_ALIGN(8) nghttp2_pri {
  * :rfc:`9218`.
  *
  * This function does not initialize the object pointed by |dest|
- * before storing the result.  It only assigns the values that the
- * parser correctly extracted to fields.
+ * before storing the result.  If any invalid value is found in ``u``
+ * or it is not of type integer, |ini|->urgency is assigned to
+ * :member:`dest->urgency <nghttp2_pri.urgency>`.  Likewise, if ``i``
+ * is not of type boolean, |ini|->inc is assigned to
+ * :member:`dest->inc <nghttp2_pri.inc>`.
+ *
+ * When parsing Priority field, first initialize |*dest| with |*ini|.
+ * When calling this function multiple times (e.g., multiple Priority
+ * fields), keep using |dest| without initializing it in 2nd or later
+ * invocation of this function.  That is initialize |dest| just once,
+ * and keep using the same |ini|.  |dest| and |ini| must not point to
+ * the same object.
  *
  * This function returns 0 if it succeeds, or one of the following
  * negative error codes:
@@ -2286,6 +2296,7 @@ typedef struct NGHTTP2_ALIGN(8) nghttp2_pri {
  */
 NGHTTP2_EXTERN int nghttp2_pri_parse_priority_versioned(int pri_version,
                                                         nghttp2_pri *dest,
+                                                        const nghttp2_pri *ini,
                                                         const uint8_t *value,
                                                         size_t len);
 
@@ -2681,9 +2692,9 @@ NGHTTP2_EXTERN int32_t nghttp2_hpack_lookup_token(const uint8_t *name,
  * `nghttp2_pri_parse_priority_versioned` to set the correct struct
  * version.
  */
-#define nghttp2_pri_parse_priority(DEST, VALUE, LEN)                           \
-  nghttp2_pri_parse_priority_versioned(NGHTTP2_PRI_VERSION, (DEST), (VALUE),   \
-                                       (LEN))
+#define nghttp2_pri_parse_priority(DEST, INI, VALUE, LEN)                      \
+  nghttp2_pri_parse_priority_versioned(NGHTTP2_PRI_VERSION, (DEST), (INI),     \
+                                       (VALUE), (LEN))
 
 /*
  * `nghttp2_conn_get_stream_priority` is a wrapper around
