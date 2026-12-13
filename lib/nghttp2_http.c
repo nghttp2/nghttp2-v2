@@ -132,13 +132,18 @@ static int is_ws(uint8_t c) {
   }
 }
 
-int nghttp2_http_parse_priority(nghttp2_pri *dest, const uint8_t *value,
-                                size_t valuelen) {
+int nghttp2_pri_parse_priority_versioned(int pri_version, nghttp2_pri *dest,
+                                         const nghttp2_pri *ini,
+                                         const uint8_t *value,
+                                         size_t valuelen) {
   nghttp2_pri pri = *dest;
   sfparse_parser sfp;
   sfparse_vec key;
   sfparse_value val;
   int rv;
+  (void)pri_version;
+
+  assert(dest != ini);
 
   sfparse_parser_init(&sfp, value, valuelen);
 
@@ -159,7 +164,8 @@ int nghttp2_http_parse_priority(nghttp2_pri *dest, const uint8_t *value,
     switch (key.base[0]) {
     case 'i':
       if (val.type != SFPARSE_TYPE_BOOLEAN) {
-        return NGHTTP2_ERR_INVALID_ARGUMENT;
+        pri.inc = ini->inc;
+        continue;
       }
 
       pri.inc = (uint8_t)val.boolean;
@@ -169,7 +175,8 @@ int nghttp2_http_parse_priority(nghttp2_pri *dest, const uint8_t *value,
       if (val.type != SFPARSE_TYPE_INTEGER ||
           val.integer < NGHTTP2_URGENCY_HIGH ||
           NGHTTP2_URGENCY_LOW < val.integer) {
-        return NGHTTP2_ERR_INVALID_ARGUMENT;
+        pri.urgency = ini->urgency;
+        continue;
       }
 
       pri.urgency = (uint32_t)val.integer;
@@ -183,11 +190,13 @@ int nghttp2_http_parse_priority(nghttp2_pri *dest, const uint8_t *value,
   return 0;
 }
 
-int nghttp2_pri_parse_priority_versioned(int pri_version, nghttp2_pri *dest,
-                                         const uint8_t *value,
-                                         size_t valuelen) {
-  (void)pri_version;
-  return nghttp2_http_parse_priority(dest, value, valuelen);
+static const nghttp2_pri default_pri = {
+  .urgency = NGHTTP2_DEFAULT_URGENCY,
+};
+
+int nghttp2_http_parse_priority(nghttp2_pri *dest, const uint8_t *value,
+                                size_t valuelen) {
+  return nghttp2_pri_parse_priority(dest, &default_pri, value, valuelen);
 }
 
 static const int8_t VALID_AUTHORITY_CHARS[256] = {

@@ -155,8 +155,8 @@ void nghttp2_http_record_request_method(nghttp2_stream *stream,
  * `nghttp2_http_parse_priority` parses priority HTTP header field
  * stored in the buffer pointed by |value| of length |len|.  If it
  * successfully processed header field value, it stores the result
- * into |*dest|.  This function just overwrites what it sees in the
- * header field value and does not initialize any field in |*dest|.
+ * into |*dest| as described in nghttp2_pri_parse_priority with the
+ * default priority as ini parameter.
  *
  * This function returns 0 if it succeeds, or one of the following
  * negative error codes:
@@ -167,6 +167,10 @@ void nghttp2_http_record_request_method(nghttp2_stream *stream,
 int nghttp2_http_parse_priority(nghttp2_pri *dest, const uint8_t *value,
                                 size_t len);
 
+/*
+ * nghttp2_pri_eq returns nonzero if |a| and |b| share the same
+ * priority values.
+ */
 int nghttp2_pri_eq(const nghttp2_pri *a, const nghttp2_pri *b);
 
 #endif /* !defined(NGHTTP2_HTTP_H) */

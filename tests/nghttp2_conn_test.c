@@ -7537,8 +7537,8 @@ void test_nghttp2_conn_recv_priority_update(void) {
   rv = nghttp2_conn_read(conn, buf.pos, nghttp2_buf_len(&buf), ++ts);
 
   assert_int(0, ==, rv);
-  assert_enum(nghttp2_frame_read_state, NGHTTP2_FRAME_READ_STATE_FRAME_LENGTH,
-              ==, conn->rx.frrd.state);
+  assert_enum(nghttp2_frame_read_state, NGHTTP2_FRAME_READ_STATE_CLOSING, ==,
+              conn->rx.frrd.state);
 
   stream = nghttp2_conn_find_stream(conn, 0x01);
 
@@ -16353,7 +16353,7 @@ void test_nghttp2_conn_server_priority_update(void) {
       },
     .prioritized_stream_id = 0x01,
     .pri = prival,
-    .prilen = nghttp2_arraylen(prival),
+    .prilen = nghttp2_strlen_lit(prival),
   };
 
   fr.priority_update.hd.len =

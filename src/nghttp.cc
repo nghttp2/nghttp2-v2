@@ -2350,12 +2350,13 @@ int main(int argc, char **argv) {
         break;
       case 17: {
         // pri option
-        nghttp2_pri pri{
+        static constexpr auto defpri = nghttp2_pri{
           .urgency = NGHTTP2_DEFAULT_URGENCY,
         };
+        auto pri = defpri;
 
         if (nghttp2_pri_parse_priority(
-              &pri, reinterpret_cast<const uint8_t *>(optarg),
+              &pri, &defpri, reinterpret_cast<const uint8_t *>(optarg),
               strlen(optarg)) != 0) {
           std::println(stderr, "--pri: Bad option value: {}", optarg);
           exit(EXIT_FAILURE);
