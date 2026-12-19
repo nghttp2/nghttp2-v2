@@ -89,6 +89,18 @@ void nghttp2_pq_free(nghttp2_pq *pq);
 int nghttp2_pq_push(nghttp2_pq *pq, nghttp2_pq_entry *item);
 
 /*
+ * nghttp2_pq_sift_up performs sift up operation against |item|.
+ * |item| needs not to be stored at |item|->index.
+ */
+void nghttp2_pq_sift_up(nghttp2_pq *pq, nghttp2_pq_entry *item);
+
+/*
+ * nghttp2_pq_sift_down performs sift down operation against |item|.
+ * |item| needs not to be stored at |item|->index.
+ */
+void nghttp2_pq_sift_down(nghttp2_pq *pq, nghttp2_pq_entry *item);
+
+/*
  * nghttp2_pq_top returns item at the top of |pq|.  It is undefined if
  * |pq| is empty.
  */
