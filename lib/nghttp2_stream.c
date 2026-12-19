@@ -323,21 +323,21 @@ int nghttp2_stream_schedule(nghttp2_stream *stream, nghttp2_schedq *schedq,
 
       stream->sched.cycle = schedq->max_cycle;
     }
-  } else if (nwrite) {
-    if (!stream->sched.pri.inc || nghttp2_pq_size(pq) == 1) {
-      return 0;
-    }
 
-    nghttp2_pq_remove(pq, &stream->sched.pe);
-    stream->sched.pe.index = NGHTTP2_PQ_BAD_INDEX;
-    stream->sched.cycle += penalty;
+    return nghttp2_pq_push(pq, &stream->sched.pe);
+  }
 
-    schedq_update_max_cycle(schedq, stream->sched.cycle);
-  } else {
+  if (nwrite == 0 || !stream->sched.pri.inc || nghttp2_pq_size(pq) == 1) {
     return 0;
   }
 
-  return nghttp2_pq_push(pq, &stream->sched.pe);
+  stream->sched.cycle += penalty;
+
+  schedq_update_max_cycle(schedq, stream->sched.cycle);
+
+  nghttp2_pq_sift_down(pq, &stream->sched.pe);
+
+  return 0;
 }
 
 void nghttp2_stream_unschedule(nghttp2_stream *stream, nghttp2_schedq *schedq) {
