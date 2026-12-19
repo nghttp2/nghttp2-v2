@@ -830,6 +830,11 @@ int lookup_method_token(std::string_view name) {
         return HTTP_MKCOL;
       }
       break;
+    case 'Y':
+      if (util::streq("QUER"sv, name.substr(0, 4))) {
+        return HTTP_QUERY;
+      }
+      break;
     }
     break;
   case 6:
@@ -951,8 +956,16 @@ int lookup_method_token(std::string_view name) {
 
 std::string_view to_method_string(int method_token) {
   // we happened to use same value for method with llhttp.
-  return std::string_view{
-    llhttp_method_name(static_cast<llhttp_method>(method_token))};
+  if (method_token < 0 || method_token >= HTTP_ALL_METHOD_COUNT) {
+    return ""sv;
+  }
+
+  auto name = llhttp_method_name(static_cast<llhttp_method>(method_token));
+  if (!name) {
+    return ""sv;
+  }
+
+  return name;
 }
 
 namespace {
