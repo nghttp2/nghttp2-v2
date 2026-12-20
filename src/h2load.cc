@@ -49,6 +49,7 @@
 #include <random>
 #include <string_view>
 #include <print>
+#include <utility>
 
 #include "ssl_compat.h"
 
@@ -2355,7 +2356,7 @@ int parse_header_table_size(uint32_t &dst, const char *opt,
     std::println(stderr, "--{}: Bad option value: {}", opt, optarg);
     return -1;
   }
-  if (*n > std::numeric_limits<uint32_t>::max()) {
+  if (!std::in_range<uint32_t>(*n)) {
     std::println(
       stderr, "--{}: Value too large.  It should be less than or equal to {}",
       opt, std::numeric_limits<uint32_t>::max());
@@ -2969,7 +2970,7 @@ int main(int argc, char **argv) {
     switch (c) {
     case 'n': {
       auto n = util::parse_uint(optarg);
-      if (!n) {
+      if (!n || !std::in_range<size_t>(*n)) {
         std::println(stderr, "-n: bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
@@ -2979,7 +2980,7 @@ int main(int argc, char **argv) {
     }
     case 'c': {
       auto n = util::parse_uint(optarg);
-      if (!n) {
+      if (!n || !std::in_range<size_t>(*n)) {
         std::println(stderr, "-c: bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
@@ -2996,7 +2997,7 @@ int main(int argc, char **argv) {
         "-t: WARNING: Threading disabled at build time, no threads created.");
 #else  // !defined(NOTHREADS)
       auto n = util::parse_uint(optarg);
-      if (!n) {
+      if (!n || !std::in_range<size_t>(*n)) {
         std::println(stderr, "-t: bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
@@ -3006,7 +3007,7 @@ int main(int argc, char **argv) {
     }
     case 'm': {
       auto n = util::parse_uint(optarg);
-      if (!n) {
+      if (!n || !std::in_range<size_t>(*n)) {
         std::println(stderr, "-m: bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
@@ -3089,7 +3090,7 @@ int main(int argc, char **argv) {
     }
     case 'r': {
       auto n = util::parse_uint(optarg);
-      if (!n) {
+      if (!n || !std::in_range<size_t>(*n)) {
         std::println(stderr, "-r: bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
@@ -3250,8 +3251,7 @@ int main(int argc, char **argv) {
         uint16_t port{};
         if (!p.second.empty()) {
           auto maybe_port = util::parse_uint(p.second);
-          if (!maybe_port ||
-              *maybe_port > std::numeric_limits<uint16_t>::max()) {
+          if (!maybe_port || !std::in_range<uint16_t>(*maybe_port)) {
             std::println(stderr, "--connect-to: Invalid value {}", optarg);
             exit(EXIT_FAILURE);
           }
@@ -3360,6 +3360,12 @@ int main(int argc, char **argv) {
 
   // serialize the APLN tokens
   for (auto &proto : config.alpn_list) {
+    if (!std::in_range<uint8_t>(proto.size())) {
+      std::println(stderr,
+                   "--alpn-list: The protocol identifier is too large.");
+      exit(EXIT_FAILURE);
+    }
+
     proto.insert(std::ranges::begin(proto), static_cast<char>(proto.size()));
   }
 
@@ -3636,6 +3642,11 @@ int main(int argc, char **argv) {
   std::vector<unsigned char> proto_list;
   for (const auto &proto : config.alpn_list) {
     std::ranges::copy(proto, std::back_inserter(proto_list));
+  }
+
+  if (!std::in_range<uint16_t>(proto_list.size())) {
+    std::println(stderr, "ALPN protocol list is too large");
+    exit(EXIT_FAILURE);
   }
 
   SSL_CTX_set_alpn_protos(ssl_ctx, proto_list.data(),

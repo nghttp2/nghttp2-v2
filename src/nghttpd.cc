@@ -37,6 +37,7 @@
 #include <iostream>
 #include <string>
 #include <print>
+#include <utility>
 
 #include <nghttp2v2/nghttp2.h>
 
@@ -206,7 +207,7 @@ int main(int argc, char **argv) {
       break;
     case 'b': {
       auto n = util::parse_uint(optarg);
-      if (!n) {
+      if (!n || !std::in_range<size_t>(*n)) {
         std::println(stderr, "-b: Bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
@@ -222,7 +223,7 @@ int main(int argc, char **argv) {
     case 'm': {
       // max-concurrent-streams option
       auto n = util::parse_uint(optarg);
-      if (!n) {
+      if (!n || !std::in_range<uint32_t>(*n)) {
         std::println(stderr, "-m: invalid argument: {}", optarg);
         exit(EXIT_FAILURE);
       }
@@ -236,7 +237,7 @@ int main(int argc, char **argv) {
         "-n: WARNING: Threading disabled at build time, no threads created.");
 #else  // !defined(NOTHREADS)
       auto n = util::parse_uint(optarg);
-      if (!n) {
+      if (!n || !std::in_range<size_t>(*n)) {
         std::println(stderr, "-n: Bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
@@ -256,7 +257,7 @@ int main(int argc, char **argv) {
         std::println(stderr, "-c: Bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
-      if (*n > std::numeric_limits<uint32_t>::max()) {
+      if (!std::in_range<uint32_t>(*n)) {
         std::println(
           stderr, "-c: Value too large.  It should be less than or equal to {}",
           std::numeric_limits<uint32_t>::max());
@@ -354,7 +355,7 @@ int main(int argc, char **argv) {
                        optarg);
           exit(EXIT_FAILURE);
         }
-        if (*n > std::numeric_limits<uint32_t>::max()) {
+        if (!std::in_range<uint32_t>(*n)) {
           std::println(stderr,
                        "--encoder-header-table-size: Value too large.  It "
                        "should be less than or equal to {}",
@@ -387,7 +388,7 @@ int main(int argc, char **argv) {
   {
     auto portStr = argv[optind++];
     auto n = util::parse_uint(portStr);
-    if (!n || *n > std::numeric_limits<uint16_t>::max()) {
+    if (!n || !std::in_range<uint16_t>(*n)) {
       std::println(stderr, "<PORT>: Bad value: {}", portStr);
       exit(EXIT_FAILURE);
     }

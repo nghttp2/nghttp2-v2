@@ -47,6 +47,7 @@
 #include <iomanip>
 #include <tuple>
 #include <print>
+#include <utility>
 
 #include "ssl_compat.h"
 
@@ -2152,7 +2153,7 @@ int main(int argc, char **argv) {
     case 'M': {
       // peer-max-concurrent-streams option
       auto n = util::parse_uint(optarg);
-      if (!n) {
+      if (!n || !std::in_range<uint32_t>(*n)) {
         std::println(stderr, "-M: Bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
@@ -2243,7 +2244,7 @@ int main(int argc, char **argv) {
       break;
     case 'm': {
       auto n = util::parse_uint(optarg);
-      if (!n) {
+      if (!n || !std::in_range<int>(*n)) {
         std::println(stderr, "-m: Bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
@@ -2256,7 +2257,7 @@ int main(int argc, char **argv) {
         std::println(stderr, "-c: Bad option value: {}", optarg);
         exit(EXIT_FAILURE);
       }
-      if (*n > std::numeric_limits<uint32_t>::max()) {
+      if (!std::in_range<uint32_t>(*n)) {
         std::println(
           stderr, "-c: Value too large.  It should be less than or equal to {}",
           std::numeric_limits<uint32_t>::max());
@@ -2334,7 +2335,7 @@ int main(int argc, char **argv) {
                        optarg);
           exit(EXIT_FAILURE);
         }
-        if (*n > std::numeric_limits<uint32_t>::max()) {
+        if (!std::in_range<uint32_t>(*n)) {
           std::println(stderr,
                        "--encoder-header-table-size: Value too large.  It "
                        "should be less than or equal to {}",
