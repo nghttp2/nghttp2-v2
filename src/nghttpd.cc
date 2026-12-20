@@ -99,9 +99,6 @@ Options:
               specifies  the maximum  dynamic table  size it  accepts.
               Then the negotiated dynamic table size is the minimum of
               this option value and the value which client specified.
-  -b, --padding=<N>
-              Add at  most <N>  bytes to a  frame payload  as padding.
-              Specify 0 to disable padding.
   -m, --max-concurrent-streams=<N>
               Set the maximum number of  the concurrent streams in one
               HTTP/2 session.
@@ -170,7 +167,6 @@ int main(int argc, char **argv) {
       {"verbose", no_argument, nullptr, 'v'},
       {"verify-client", no_argument, nullptr, 'V'},
       {"header-table-size", required_argument, nullptr, 'c'},
-      {"padding", required_argument, nullptr, 'b'},
       {"max-concurrent-streams", required_argument, nullptr, 'm'},
       {"workers", required_argument, nullptr, 'n'},
       {"error-gzip", no_argument, nullptr, 'e'},
@@ -190,7 +186,7 @@ int main(int argc, char **argv) {
       {"groups", required_argument, &flag, 14},
       {nullptr, 0, nullptr, 0}};
     int option_index = 0;
-    int c = getopt_long(argc, argv, "DVb:c:d:ehm:n:va:w:W:", long_options,
+    int c = getopt_long(argc, argv, "DVc:d:ehm:n:va:w:W:", long_options,
                         &option_index);
     if (c == -1) {
       break;
@@ -205,15 +201,6 @@ int main(int argc, char **argv) {
     case 'V':
       config.verify_client = true;
       break;
-    case 'b': {
-      auto n = util::parse_uint(optarg);
-      if (!n || !std::in_range<size_t>(*n)) {
-        std::println(stderr, "-b: Bad option value: {}", optarg);
-        exit(EXIT_FAILURE);
-      }
-      config.padding = static_cast<size_t>(*n);
-      break;
-    }
     case 'd':
       config.htdocs = optarg;
       break;

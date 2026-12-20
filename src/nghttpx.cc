@@ -2866,12 +2866,6 @@ Options:
   std::println(out, R"(  --http2-no-cookie-crumbling
               Don't crumble cookie header field.)");
 
-  std::println(out, R"(  --padding=<N>
-              Add  at most  <N> bytes  to  a HTTP/2  frame payload  as
-              padding.  Specify 0 to  disable padding.  This option is
-              meant for debugging purpose  and not intended to enhance
-              protocol security.)");
-
   std::println(out, R"(  --frontend-http2-optimize-write-buffer-size
               (Experimental) Enable write  buffer size optimization in
               frontend HTTP/2 TLS  connection.  This optimization aims
@@ -3964,7 +3958,6 @@ int main(int argc, char **argv) {
       {NGHTTPX_OPT_FRONTEND_HTTP2_DUMP_RESPONSE_HEADER.data(),
        required_argument, &flag, 44},
       {NGHTTPX_OPT_HTTP2_NO_COOKIE_CRUMBLING.data(), no_argument, &flag, 45},
-      {NGHTTPX_OPT_PADDING.data(), required_argument, &flag, 49},
       {NGHTTPX_OPT_WORKER_READ_RATE.data(), required_argument, &flag, 50},
       {NGHTTPX_OPT_WORKER_READ_BURST.data(), required_argument, &flag, 51},
       {NGHTTPX_OPT_WORKER_WRITE_RATE.data(), required_argument, &flag, 52},
@@ -4326,10 +4319,6 @@ int main(int argc, char **argv) {
       case 45:
         // --http2-no-cookie-crumbling
         cmdcfgs.emplace_back(NGHTTPX_OPT_HTTP2_NO_COOKIE_CRUMBLING, "yes"sv);
-        break;
-      case 49:
-        // --padding
-        cmdcfgs.emplace_back(NGHTTPX_OPT_PADDING, std::string_view{optarg});
         break;
       case 50:
         // --worker-read-rate

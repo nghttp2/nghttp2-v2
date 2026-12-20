@@ -50,7 +50,6 @@ OPTIONS = [
     "frontend-http2-dump-response-header",
     "http2-no-cookie-crumbling",
     "frontend-frame-debug",
-    "padding",
     "altsvc",
     "add-request-header",
     "add-response-header",
