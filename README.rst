@@ -155,7 +155,7 @@ Build from git
 
    $ git clone https://github.com/nghttp2/nghttp2-v2
    $ cd nghttp2-v2
-   $ git submodule update --init
+   $ git submodule update --init --recursive
    $ autoreconf -i
    $ ./configure
    $ make -j$(nproc) check
