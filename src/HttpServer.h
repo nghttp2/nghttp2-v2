@@ -76,7 +76,6 @@ struct Config {
   ev_tstamp stream_read_timeout{1_min};
   ev_tstamp stream_write_timeout{1_min};
   void *data_ptr{};
-  size_t padding{};
   size_t num_worker{1};
   size_t max_concurrent_streams{100};
   ssize_t header_table_size{-1};

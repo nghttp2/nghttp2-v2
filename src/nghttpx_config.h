@@ -144,7 +144,6 @@ inline constexpr auto NGHTTPX_OPT_HTTP2_NO_COOKIE_CRUMBLING =
   "http2-no-cookie-crumbling"sv;
 inline constexpr auto NGHTTPX_OPT_FRONTEND_FRAME_DEBUG =
   "frontend-frame-debug"sv;
-inline constexpr auto NGHTTPX_OPT_PADDING = "padding"sv;
 inline constexpr auto NGHTTPX_OPT_ALTSVC = "altsvc"sv;
 inline constexpr auto NGHTTPX_OPT_ADD_REQUEST_HEADER = "add-request-header"sv;
 inline constexpr auto NGHTTPX_OPT_ADD_RESPONSE_HEADER = "add-response-header"sv;
@@ -1055,7 +1054,6 @@ struct Config {
   // completed or not.
   uint64_t config_revision{};
   size_t num_worker{};
-  size_t padding{};
   size_t rlimit_nofile{};
   size_t rlimit_memlock{};
   uid_t uid{};
@@ -1198,7 +1196,6 @@ enum {
   NGHTTPX_OPTID_NO_STRIP_INCOMING_EARLY_DATA,
   NGHTTPX_OPTID_NO_STRIP_INCOMING_X_FORWARDED_PROTO,
   NGHTTPX_OPTID_NO_VIA,
-  NGHTTPX_OPTID_PADDING,
   NGHTTPX_OPTID_PID_FILE,
   NGHTTPX_OPTID_PRIVATE_KEY_FILE,
   NGHTTPX_OPTID_PRIVATE_KEY_PASSWD_FILE,

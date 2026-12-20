@@ -1948,9 +1948,6 @@ int option_lookup_token(std::string_view name) {
       if (util::strieq("backlo"sv, name.substr(0, 6))) {
         return NGHTTPX_OPTID_BACKLOG;
       }
-      if (util::strieq("paddin"sv, name.substr(0, 6))) {
-        return NGHTTPX_OPTID_PADDING;
-      }
       break;
     case 's':
       if (util::strieq("cipher"sv, name.substr(0, 6))) {
@@ -3285,10 +3282,6 @@ std::expected<void, Error> parse_config(
     config->http2.upstream.debug.frame_debug = util::strieq("yes"sv, optarg);
 
     return {};
-  case NGHTTPX_OPTID_PADDING:
-    return parse_uint<size_t>(opt, optarg).transform([config](auto &&r) {
-      config->padding = r;
-    });
   case NGHTTPX_OPTID_ALTSVC:
     return parse_altsvc(opt, optarg).transform([config](auto &&r) {
       config->http.altsvcs.emplace_back(std::forward<decltype(r)>(r));
