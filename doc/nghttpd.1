@@ -1,5 +1,5 @@
 .\" Man page generated from reStructuredText
-.\" by the Docutils 0.22.4 manpage writer.
+.\" by the Docutils 0.23.2 manpage writer.
 .
 .
 .nr rst2man-indent-level 0
@@ -28,7 +28,7 @@ level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
 .\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
 .in \\n[rst2man-indent\\n[rst2man-indent-level]]u
 ..
-.TH "NGHTTPD" "1" "Nov 03, 2026" "0.2.0" "nghttp2-v2"
+.TH "NGHTTPD" "1" "Dec 21, 2026" "0.3.0" "nghttp2-v2"
 .SH NAME
 nghttpd \- HTTP/2 server
 .SH SYNOPSIS
@@ -105,12 +105,6 @@ Specify encoder header table size.  The decoder (client)
 specifies  the maximum  dynamic table  size it  accepts.
 Then the negotiated dynamic table size is the minimum of
 this option value and the value which client specified.
-.UNINDENT
-.INDENT 0.0
-.TP
-.B \-b, \-\-padding=<N>
-Add at  most <N>  bytes to a  frame payload  as padding.
-Specify 0 to disable padding.
 .UNINDENT
 .INDENT 0.0
 .TP

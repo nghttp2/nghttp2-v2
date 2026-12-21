@@ -77,11 +77,6 @@ OPTIONS
     Then the negotiated dynamic table size is the minimum of
     this option value and the value which client specified.
 
-.. option:: -b, --padding=<N>
-
-    Add at  most <N>  bytes to a  frame payload  as padding.
-    Specify 0 to disable padding.
-
 .. option:: -m, --max-concurrent-streams=<N>
 
     Set the maximum number of  the concurrent streams in one
