@@ -915,6 +915,7 @@ AM_CONDITIONAL([ENABLE_FAILMALLOC], [ test "x${enable_failmalloc}" = "xyes" ])
 AC_HEADER_ASSERT
 AC_CHECK_HEADERS([ \
   arpa/inet.h \
+  byteswap.h \
   fcntl.h \
   inttypes.h \
   limits.h \
