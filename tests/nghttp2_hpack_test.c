@@ -1392,6 +1392,8 @@ void test_nghttp2_hpack_huffman_encode(void) {
 
 void test_nghttp2_hpack_huffman_decode(void) {
   static const uint8_t e[] = {0x1F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+  static const uint8_t long_data[] = {0xFF, 0xFF, 0xFF, 0xFF,
+                                      0xFF, 0xFF, 0xFF, 0xFF};
   nghttp2_hpack_huffman_decode_context ctx;
   uint8_t out[256];
   nghttp2_ssize nwrite;
@@ -1423,6 +1425,15 @@ void test_nghttp2_hpack_huffman_decode(void) {
   nwrite = nghttp2_hpack_huffman_decode(&ctx, out, e, 5, 0);
 
   assert_ptrdiff(0, <, nwrite);
+  assert_true(nghttp2_hpack_huffman_decode_failure_state(&ctx));
+
+  /* Long data to exercise twlv decoder */
+  nghttp2_hpack_huffman_decode_context_init(&ctx);
+
+  nwrite =
+    nghttp2_hpack_huffman_decode(&ctx, out, long_data, sizeof(long_data), 0);
+
+  assert_ptrdiff(NGHTTP2_ERR_HPACK_FATAL, ==, nwrite);
   assert_true(nghttp2_hpack_huffman_decode_failure_state(&ctx));
 }
 
