@@ -916,6 +916,7 @@ AC_HEADER_ASSERT
 AC_CHECK_HEADERS([ \
   arpa/inet.h \
   byteswap.h \
+  endian.h \
   fcntl.h \
   inttypes.h \
   limits.h \
@@ -927,6 +928,7 @@ AC_CHECK_HEADERS([ \
   stdint.h \
   stdlib.h \
   string.h \
+  sys/endian.h \
   sys/socket.h \
   sys/time.h \
   syslog.h \

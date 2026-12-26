@@ -22,7 +22,7 @@
 # OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-cmake_minimum_required(VERSION 3.14)
+cmake_minimum_required(VERSION 3.20)
 # XXX using 1.8.90 instead of 1.9.0-DEV
 project(nghttp2-v2 VERSION 0.3.90 LANGUAGES C)
 
@@ -327,6 +327,8 @@ check_include_file("syslog.h"       HAVE_SYSLOG_H)
 check_include_file("unistd.h"       HAVE_UNISTD_H)
 check_include_file("windows.h"      HAVE_WINDOWS_H)
 check_include_file("byteswap.h"     HAVE_BYTESWAP_H)
+check_include_file("sys/endian.h"   HAVE_SYS_ENDIAN_H)
+check_include_file("endian.h"       HAVE_ENDIAN_H)
 
 include(CheckTypeSize)
 # Checks for typedefs, structures, and compiler characteristics.
@@ -380,15 +382,18 @@ endif()
 check_symbol_exists(CLOCK_MONOTONIC "time.h" HAVE_DECL_CLOCK_MONOTONIC)
 
 if(HAVE_ENDIAN_H)
-  check_symbol_exists(be64toh "endian.h" HAVE_DECL_BE64TOH)
+  check_symbol_exists(be64toh "endian.h" HAVE_DECL_BE64TOH_IN_ENDIAN_H)
 endif()
-if(NOT HAVE_DECL_BE64TOH AND HAVE_SYS_ENDIAN_H)
-  check_symbol_exists(be64toh "sys/endian.h" HAVE_DECL_BE64TOH)
+if(NOT HAVE_DECL_BE64TOH_IN_ENDIAN_H AND HAVE_SYS_ENDIAN_H)
+  check_symbol_exists(be64toh "sys/endian.h" HAVE_DECL_BE64TOH_IN_SYS_ENDIAN_H)
+endif()
+if(HAVE_DECL_BE64TOH_IN_ENDIAN_H OR HAVE_DECL_BE64TOH_IN_SYS_ENDIAN_H)
+  set(HAVE_DECL_BE64TOH 1)
 endif()
 
 check_symbol_exists(bswap_64 "byteswap.h" HAVE_DECL_BSWAP_64)
 
-if(${CMAKE_C_BYTE_ORDER} STREQUAL "BIG_ENDIAN")
+if(CMAKE_C_BYTE_ORDER STREQUAL "BIG_ENDIAN")
   set(WORDS_BIGENDIAN 1)
 endif()
 
