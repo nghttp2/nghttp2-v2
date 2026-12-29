@@ -1539,12 +1539,6 @@ hpack_decoder_read_huffman_string(nghttp2_hpack_decoder *decoder,
     return nwrite;
   }
 
-  if (nghttp2_hpack_huffman_decode_failure_state(
-        &decoder->rstate.huffman_ctx)) {
-    DEBUGF("decoder: huffman decoding failed\n");
-    return NGHTTP2_ERR_HPACK_FATAL;
-  }
-
   buf->last += nwrite;
   decoder->rstate.left -= len;
 

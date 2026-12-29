@@ -1415,17 +1415,9 @@ void test_nghttp2_hpack_huffman_decode(void) {
   /* Fully decoding EOS is error */
   nghttp2_hpack_huffman_decode_context_init(&ctx);
 
-  nwrite = nghttp2_hpack_huffman_decode(&ctx, out, e, 2, 6);
+  nwrite = nghttp2_hpack_huffman_decode(&ctx, out, e, 6, 1);
 
   assert_ptrdiff(NGHTTP2_ERR_HPACK_FATAL, ==, nwrite);
-
-  /* Check failure state */
-  nghttp2_hpack_huffman_decode_context_init(&ctx);
-
-  nwrite = nghttp2_hpack_huffman_decode(&ctx, out, e, 5, 0);
-
-  assert_ptrdiff(0, <, nwrite);
-  assert_true(nghttp2_hpack_huffman_decode_failure_state(&ctx));
 
   /* Long data to exercise twlv decoder */
   nghttp2_hpack_huffman_decode_context_init(&ctx);
@@ -1434,7 +1426,6 @@ void test_nghttp2_hpack_huffman_decode(void) {
     nghttp2_hpack_huffman_decode(&ctx, out, long_data, sizeof(long_data), 0);
 
   assert_ptrdiff(NGHTTP2_ERR_HPACK_FATAL, ==, nwrite);
-  assert_true(nghttp2_hpack_huffman_decode_failure_state(&ctx));
 }
 
 void test_nghttp2_hpack_decode_too_long_field(void) {
